@@ -68,18 +68,18 @@
         .editing .edit-hint { display: block; }
 
         .fav-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-        .fav-btn { min-height: 54px; padding: 8px 10px; border: 1.5px solid #cfe0f5; background: #f3f8fe; border-radius: 10px; text-align: left; cursor: pointer; color: var(--text-color); overflow-wrap: anywhere; }
+        .fav-btn { min-height: 54px; padding: 8px 10px; border: 1.5px solid var(--c-line, #cfe0f5); background: var(--c-bg, #f3f8fe); border-radius: 10px; text-align: left; cursor: pointer; color: var(--text-color); overflow-wrap: anywhere; }
         .fav-btn b { display: block; font-size: 0.92rem; }
         .fav-btn span { font-size: 0.82rem; color: #4a5568; }
         .fav-btn:active, .chip:active { transform: scale(0.97); }
 
         .pick-label { font-size: 0.8rem; font-weight: bold; color: #5a6778; margin: 12px 0 6px; }
         .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-        .chip { min-height: 40px; padding: 8px 13px; border: 1.5px solid #d5dde7; border-radius: 10px; background: #fff; font-size: 0.92rem; color: var(--text-color); cursor: pointer; }
-        .chip.active { background: var(--primary-dark); border-color: var(--primary-dark); color: white; font-weight: bold; }
+        .chip { min-height: 40px; padding: 8px 13px; border: 1.5px solid var(--c-line, #d5dde7); border-radius: 10px; background: var(--c-bg, #fff); font-size: 0.92rem; color: var(--text-color); cursor: pointer; }
+        .chip.active { background: var(--c-strong, var(--primary-dark)); border-color: var(--c-strong, var(--primary-dark)); color: white; font-weight: bold; }
         .add-chip { border: 1.5px dashed #a0aec0; background: #fff; color: #4a5568; }
         .fav-btn.add-chip { text-align: center; font-size: 0.88rem; }
-        .editing .chip:not(.add-chip), .editing .fav-btn:not(.add-chip) { border: 1.5px dashed #b7791f; background: #fffdf5; color: var(--text-color); font-weight: normal; }
+        .editing .chip:not(.add-chip), .editing .fav-btn:not(.add-chip) { border: 1.5px dashed #b7791f; background: var(--c-bg, #fffdf5); color: var(--text-color); font-weight: normal; }
 
         .preview { margin-top: 14px; padding: 12px; border-radius: 10px; background: #f3f8fe; text-align: center; font-weight: bold; font-size: 0.98rem; }
         .preview.empty { color: #5a6778; font-weight: normal; font-size: 0.88rem; }
@@ -99,6 +99,14 @@
         dialog label.field input { display: block; width: 100%; margin-top: 4px; padding: 10px; border: 1.5px solid #cbd5e0; border-radius: 8px; font-size: 1rem; }
         dialog label.check { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; margin-bottom: 12px; }
         dialog label.check input { width: 20px; height: 20px; }
+        .swatches { border: none; margin-bottom: 10px; }
+        .swatches legend { font-size: 0.8rem; font-weight: bold; color: #5a6778; margin-bottom: 6px; }
+        .swatch-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+        .swatch { position: relative; display: block; cursor: pointer; }
+        .swatch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+        .swatch span { display: flex; align-items: center; justify-content: center; height: 40px; border-radius: 10px; border: 1.5px solid var(--c-line, #cbd5e0); background: var(--c-bg, #fff); font-size: 0.8rem; color: var(--text-color); }
+        .swatch input:checked + span { background: var(--c-strong, #2d3748); border-color: var(--c-strong, #2d3748); color: white; font-weight: bold; }
+        .swatch input:focus-visible + span { outline: 3px solid #90cdf4; outline-offset: 1px; }
         .dialog-error { color: #c53030; font-size: 0.82rem; min-height: 1.2em; }
         [hidden] { display: none !important; }
 
@@ -166,7 +174,7 @@
                 <span class="section-title">⭐ 자주 쓰는 세트</span>
                 <button class="text-btn" id="editToggle">버튼 편집</button>
             </div>
-            <div class="edit-hint">고치거나 지울 버튼을 눌러 주세요. 순서도 바꿀 수 있어요.</div>
+            <div class="edit-hint">버튼을 누르면 이름·색·순서를 바꾸거나 지울 수 있어요.</div>
             <div class="fav-grid" id="favGrid"></div>
         </div>
 
@@ -278,6 +286,35 @@
         km: { label: "거리", unit: "km", hint: "예: 12" }
     };
 
+    // 버튼 색: [이름, 바탕, 테두리, 눌렀을 때]
+    const PALETTE = {
+        red: ["빨강", "#ffe1e1", "#f5a3a3", "#c53030"],
+        orange: ["주황", "#ffe8d1", "#f3b27a", "#b4530f"],
+        yellow: ["노랑", "#fff3b8", "#e3c54a", "#8a6500"],
+        green: ["초록", "#dcf5df", "#93d19b", "#25783a"],
+        teal: ["청록", "#d3f4f1", "#7fd0c9", "#0f766e"],
+        blue: ["파랑", "#dcebff", "#98bff0", "#2b6cb0"],
+        purple: ["보라", "#ebe2ff", "#bda4ef", "#6b46c1"],
+        pink: ["분홍", "#ffe0f0", "#f0a3c9", "#b83280"],
+        gray: ["회색", "#e6eaf0", "#b3bdca", "#4a5568"]
+    };
+    function paint(node, color) {
+        const c = PALETTE[color];
+        if (!c) return;
+        node.style.setProperty('--c-bg', c[1]);
+        node.style.setProperty('--c-line', c[2]);
+        node.style.setProperty('--c-strong', c[3]);
+    }
+    // 무게·횟수처럼 글자만 있는 버튼의 색은 buttons.colors에 '묶음|글자'로 따로 저장합니다.
+    const chipColor = (group, label) => buttons.colors?.[`${group}|${label}`];
+    function withChipColor(group, oldLabel, label, color) {
+        const next = { ...buttons.colors };
+        delete next[`${group}|${oldLabel}`];
+        delete next[`${group}|${label}`];
+        if (color) next[`${group}|${label}`] = color;
+        return next;
+    }
+
     let currentDate = new Date();
     currentDate.setDate(1); // 31일에 달을 넘길 때 한 달을 건너뛰지 않도록 항상 1일 기준
     let selectedDateStr = getFormattedDate(new Date());
@@ -359,7 +396,7 @@
         const before = buttons;
         buttons = next;
         renderButtons();
-        setDoc(profileRef, { buttons: next }, { merge: true }).catch(error => {
+        setDoc(profileRef, { buttons: next }, { mergeFields: ['buttons'] }).catch(error => {
             console.error(error);
             if (buttons === next) { buttons = before; renderButtons(); }
             toast("버튼을 저장하지 못했어요. 인터넷 연결을 확인해 주세요.");
@@ -441,6 +478,7 @@
         grid.innerHTML = '';
         buttons.favorites.forEach((fav, idx) => {
             const btn = el('button', 'fav-btn');
+            paint(btn, fav.color || chipColor('exercises', fav.name));
             btn.append(el('b', '', fav.name), el('span', '', detailText(fav)));
             btn.addEventListener('click', () => editing ? editFavorite(idx) : addRecord(toRecord(fav)));
             grid.appendChild(btn);
@@ -462,6 +500,7 @@
             values.forEach((value, idx) => {
                 const active = !editing && pick[key] === value;
                 const chip = el('button', 'chip' + (active ? ' active' : ''), value);
+                paint(chip, chipColor(group, value));
                 chip.setAttribute('aria-pressed', active);
                 chip.addEventListener('click', () => {
                     if (editing) return editChip(group, idx);
@@ -527,6 +566,7 @@
         $('dlgError').textContent = '';
         $('dlgFields').innerHTML = '';
         fields.forEach(f => {
+            if (f.colors) { $('dlgFields').appendChild(colorField(f)); return; }
             const label = el('label', f.check ? 'check' : 'field');
             const input = el('input');
             input.name = f.key;
@@ -539,9 +579,28 @@
         onInput?.(dialogValues());
         $('editDialog').showModal();
     }
+    function colorField(f) {
+        const box = el('fieldset', 'swatches');
+        const row = el('div', 'swatch-row');
+        Object.entries({ '': ['기본'], ...PALETTE }).forEach(([key, [name]]) => {
+            const label = el('label', 'swatch'), input = el('input');
+            input.type = 'radio';
+            input.name = f.key;
+            input.value = key;
+            input.checked = key === (f.value || '');
+            paint(label, key);
+            label.append(input, el('span', '', name));
+            row.appendChild(label);
+        });
+        box.append(el('legend', '', f.label), row);
+        return box;
+    }
     function dialogValues() {
         const values = {};
-        $('dlgFields').querySelectorAll('input').forEach(i => { values[i.name] = i.type === 'checkbox' ? i.checked : i.value.trim(); });
+        $('dlgFields').querySelectorAll('input').forEach(i => {
+            if (i.type === 'radio' && !i.checked) return;
+            values[i.name] = i.type === 'checkbox' ? i.checked : i.value.trim();
+        });
         return values;
     }
     const closeDialog = () => $('editDialog').close();
@@ -558,12 +617,12 @@
 
     // 버튼 목록 하나를 고치는 공통 동작 (저장·삭제·순서 이동)
     function listActions(group, idx) {
-        const put = list => saveButtons({ ...buttons, [group]: list });
+        const put = (list, extra) => saveButtons({ ...buttons, [group]: list, ...extra });
         return {
-            store(value) {
+            store(value, extra) {
                 const list = [...buttons[group]];
                 if (idx < 0) list.push(value); else list[idx] = value;
-                put(list);
+                put(list, extra);
             },
             onDelete: idx < 0 ? null : () => {
                 const before = buttons[group];
@@ -591,13 +650,14 @@
                 title: `운동 버튼 ${verb}`, ...act,
                 fields: [
                     { key: 'name', label: '운동 이름', value: cur.name, hint: '예: 런지' },
-                    { key: 'dist', label: '거리(km)로 기록하는 운동', value: cur.dist, check: true }
+                    { key: 'dist', label: '거리(km)로 기록하는 운동', value: cur.dist, check: true },
+                    { key: 'color', label: '버튼 색', value: chipColor(group, cur.name), colors: true }
                 ],
-                onSave({ name, dist }) {
+                onSave({ name, dist, color }) {
                     if (!name) return '운동 이름을 적어 주세요.';
                     if (act.isDuplicate(v => v.name === name)) return '같은 이름의 버튼이 있어요.';
                     if (pick.name === cur.name) delete pick.name;
-                    act.store(dist ? { name, dist: true } : { name });
+                    act.store(dist ? { name, dist: true } : { name }, { colors: withChipColor(group, cur.name, name, color) });
                 }
             });
             return;
@@ -605,14 +665,15 @@
         const g = GROUPS[group];
         openDialog({
             title: `${g.label} 버튼 ${verb}`, ...act,
-            fields: [{ key: 'value', label: `${g.label} (숫자만 쓰면 '${g.unit}'가 붙어요)`, value: buttons[group][idx], hint: g.hint }],
-            onSave({ value }) {
+            fields: [{ key: 'value', label: `${g.label} (숫자만 쓰면 '${g.unit}'가 붙어요)`, value: buttons[group][idx], hint: g.hint },
+                { key: 'color', label: '버튼 색', value: chipColor(group, buttons[group][idx]), colors: true }],
+            onSave({ value, color }) {
                 const v = withUnit(value, group);
                 if (!v) return '내용을 적어 주세요.';
                 if (group === 'km' && !/^\d+(\.\d+)?$/.test(kmNumber(v))) return '거리는 숫자로 적어 주세요.';
                 if (act.isDuplicate(x => x === v)) return '같은 버튼이 있어요.';
                 if (pick[group] === buttons[group][idx]) delete pick[group];
-                act.store(v);
+                act.store(v, { colors: withChipColor(group, buttons[group][idx], v, color) });
             }
         });
     }
@@ -623,7 +684,8 @@
             title, ...options,
             fields: [
                 { key: 'name', label: '운동', value: item.name, hint: '예: 해머컬' },
-                ...Object.keys(GROUPS).map(k => ({ key: k, label: GROUPS[k].label, value: item[k], hint: GROUPS[k].hint }))
+                ...Object.keys(GROUPS).map(k => ({ key: k, label: GROUPS[k].label, value: item[k], hint: GROUPS[k].hint })),
+                ...(options.colors ? [{ key: 'color', label: "버튼 색 ('기본'은 운동 버튼 색을 따라가요)", value: item.color, colors: true }] : [])
             ],
             onInput({ name }) {
                 const d = distance(name);
@@ -641,6 +703,7 @@
                 } else {
                     ['weight', 'reps', 'sets'].forEach(k => { const v = withUnit(values[k], k); if (v) next[k] = v; });
                 }
+                if (values.color) next.color = values.color;
                 return options.onItem(next);
             }
         });
@@ -648,7 +711,7 @@
     function editFavorite(idx) {
         const act = listActions('favorites', idx);
         openItemDialog(idx < 0 ? '자주 쓰는 세트 추가' : '자주 쓰는 세트 수정', buttons.favorites[idx] || {}, {
-            ...act,
+            ...act, colors: true,
             onItem(item) {
                 if (act.isDuplicate(f => sameItem(f, item))) return '같은 세트가 있어요.';
                 act.store(item);
