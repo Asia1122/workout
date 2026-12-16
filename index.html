@@ -3,14 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>내 운동 기록장 (구글 정식 인증 완료 버전)</title>
+    <title>내 운동 기록장</title>
     <style>
-        /* CSS는 기존과 100% 동일하게 유지합니다 */
         :root {
             --bg-color: #f4f6f9;
             --card-bg: #ffffff;
             --text-color: #333333;
             --primary: #4a90e2;
+            --primary-dark: #2b6cb0;
+            --accent-set: #4a90e2;
             --accent-a: #ff6b6b;
             --accent-b: #4ecdc4;
             --accent-run: #ffbe0b;
@@ -37,7 +38,7 @@
         
         .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; font-weight: bold; }
         .calendar-header button { background: none; border: none; font-size: 1.2rem; padding: 5px 10px; cursor: pointer; color: var(--primary); }
-        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; text-align: center; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; text-align: center; }
         .day-name { font-size: 0.8rem; color: #888; font-weight: bold; padding-bottom: 5px; }
         .day { aspect-ratio: 1; display: flex; flex-direction: column; justify-content: space-between; align-items: center; background: #f8f9fa; border-radius: 8px; padding: 4px; font-size: 0.9rem; cursor: pointer; border: 2px solid transparent; position: relative; }
         .day.today { border-color: var(--primary); font-weight: bold; }
@@ -45,51 +46,70 @@
         .day .dots { display: flex; gap: 2px; justify-content: center; width: 100%; min-height: 6px; overflow: hidden; flex-wrap: wrap; }
         .dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
         
-        .record-box { margin-top: 20px; padding-top: 15px; border-top: 2px dashed #edf2f7; }
-        .selected-date-title { font-size: 1rem; font-weight: bold; margin-bottom: 12px; color: var(--primary); text-align: center; }
-        
-        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
-        .option-btn { padding: 12px; border: 1.5px solid #e2e8f0; border-radius: 10px; background: #fff; font-weight: bold; font-size: 0.95rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s; }
-        
-        .option-btn[data-type="A"].active { background: var(--accent-a); color: white; border-color: var(--accent-a); }
-        .option-btn[data-type="B"].active { background: var(--accent-b); color: white; border-color: var(--accent-b); }
-        .option-btn[data-type="Run"].active { background: var(--accent-run); color: white; border-color: var(--accent-run); }
-        .option-btn[data-type="Rest"].active { background: var(--accent-rest); color: white; border-color: var(--accent-rest); }
-        
-        .run-distance-box { display: none; background: #fffde7; padding: 10px; border-radius: 8px; border: 1px solid #fff59d; margin-bottom: 12px; gap: 8px; align-items: center; justify-content: center; }
-        .run-distance-box.active { display: flex; }
-        .run-input { width: 80px; padding: 6px; text-align: center; border: 1.5px solid #e2e8f0; border-radius: 6px; font-size: 0.9rem; }
-        
-        .etc-box { display: flex; gap: 8px; margin-top: 10px; }
-        .etc-input { flex: 1; padding: 10px; border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 0.9rem; }
-        .etc-btn { padding: 10px 15px; background: #4a90e2; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
-        
-        .badge-list { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 5px; }
-        .badge { font-size: 0.75rem; padding: 3px 6px; border-radius: 4px; color: white; font-weight: bold; }
-        .badge.A { background: var(--accent-a); }
-        .badge.B { background: var(--accent-b); }
-        .badge.Run { background: var(--accent-run); }
-        .badge.Rest { background: var(--accent-rest); }
-        .badge.Etc { background: #718096; }
-        
+        .record-box { margin-top: 20px; padding-top: 15px; border-top: 2px dashed #edf2f7; overflow-anchor: none; }
+        .selected-date-title { font-size: 1.05rem; font-weight: bold; margin-bottom: 10px; color: var(--primary-dark); text-align: center; }
+
+        /* 선택한 날짜의 기록 */
+        .record-list { display: flex; flex-direction: column; gap: 6px; }
+        .record-empty { text-align: center; font-size: 0.85rem; color: #718096; padding: 8px 0; }
+        .record-row { display: flex; align-items: stretch; background: #f8f9fa; border-radius: 8px; border-left: 5px solid var(--row-color, #718096); overflow: hidden; }
+        .record-main { flex: 1; min-width: 0; text-align: left; background: none; border: none; padding: 10px; font-size: 0.95rem; color: var(--text-color); overflow-wrap: anywhere; }
+        button.record-main { cursor: pointer; }
+        .record-main small { display: block; color: #5a6778; font-size: 0.78rem; margin-top: 2px; }
+        .record-del { background: none; border: none; width: 44px; min-height: 42px; font-size: 1rem; color: #718096; cursor: pointer; }
+
+        /* 버튼 영역 */
+        .section { margin-top: 20px; }
+        .section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; min-height: 32px; }
+        .section-title { font-size: 0.95rem; font-weight: bold; color: #2d3748; }
+        .text-btn { background: #f0f4f8; border: none; border-radius: 8px; padding: 8px 12px; font-size: 0.8rem; font-weight: bold; color: #2d3748; cursor: pointer; }
+        .text-btn.on { background: #2d3748; color: white; }
+        .edit-hint { display: none; background: #fff8e1; border-radius: 8px; padding: 8px 10px; font-size: 0.82rem; color: #5f4b00; margin-bottom: 8px; }
+        .editing .edit-hint { display: block; }
+
+        .fav-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .fav-btn { min-height: 54px; padding: 8px 10px; border: 1.5px solid #cfe0f5; background: #f3f8fe; border-radius: 10px; text-align: left; cursor: pointer; color: var(--text-color); overflow-wrap: anywhere; }
+        .fav-btn b { display: block; font-size: 0.92rem; }
+        .fav-btn span { font-size: 0.82rem; color: #4a5568; }
+        .fav-btn:active, .chip:active { transform: scale(0.97); }
+
+        .pick-label { font-size: 0.8rem; font-weight: bold; color: #5a6778; margin: 12px 0 6px; }
+        .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+        .chip { min-height: 40px; padding: 8px 13px; border: 1.5px solid #d5dde7; border-radius: 10px; background: #fff; font-size: 0.92rem; color: var(--text-color); cursor: pointer; }
+        .chip.active { background: var(--primary-dark); border-color: var(--primary-dark); color: white; font-weight: bold; }
+        .add-chip { border: 1.5px dashed #a0aec0; background: #fff; color: #4a5568; }
+        .fav-btn.add-chip { text-align: center; font-size: 0.88rem; }
+        .editing .chip:not(.add-chip), .editing .fav-btn:not(.add-chip) { border: 1.5px dashed #b7791f; background: #fffdf5; color: var(--text-color); font-weight: normal; }
+
+        .preview { margin-top: 14px; padding: 12px; border-radius: 10px; background: #f3f8fe; text-align: center; font-weight: bold; font-size: 0.98rem; }
+        .preview.empty { color: #5a6778; font-weight: normal; font-size: 0.88rem; }
+        .action-row { display: flex; gap: 8px; margin-top: 8px; }
+        .main-btn { flex: 2; min-height: 46px; border: none; border-radius: 10px; background: var(--primary-dark); color: white; font-weight: bold; font-size: 0.98rem; cursor: pointer; }
+        .sub-btn { flex: 1; min-height: 46px; border: 1.5px solid #cbd5e0; border-radius: 10px; background: white; color: #2d3748; font-weight: bold; font-size: 0.88rem; cursor: pointer; }
+        .main-btn:disabled, .sub-btn:disabled { opacity: 0.45; cursor: default; }
+
+        .etc-box { display: flex; gap: 8px; }
+        .etc-input { flex: 1; min-width: 0; padding: 10px; border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 1rem; }
+        .etc-btn { padding: 10px 15px; background: var(--primary-dark); color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+
+        dialog { margin: auto; width: calc(100% - 30px); max-width: 380px; border: none; border-radius: 15px; padding: 20px; color: var(--text-color); box-shadow: 0 10px 40px rgba(0,0,0,0.25); }
+        dialog::backdrop { background: rgba(0,0,0,0.4); }
+        dialog h3 { font-size: 1.05rem; margin-bottom: 14px; }
+        dialog label.field { display: block; font-size: 0.8rem; font-weight: bold; color: #5a6778; margin-bottom: 10px; }
+        dialog label.field input { display: block; width: 100%; margin-top: 4px; padding: 10px; border: 1.5px solid #cbd5e0; border-radius: 8px; font-size: 1rem; }
+        dialog label.check { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; margin-bottom: 12px; }
+        dialog label.check input { width: 20px; height: 20px; }
+        .dialog-error { color: #c53030; font-size: 0.82rem; min-height: 1.2em; }
+        [hidden] { display: none !important; }
+
+        .toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 30px); background: #2d3748; color: white; padding: 6px 8px 6px 16px; min-height: 48px; border-radius: 12px; font-size: 0.9rem; display: flex; align-items: center; gap: 10px; z-index: 200; box-shadow: 0 6px 20px rgba(0,0,0,0.25); }
+        .toast button { background: none; border: none; color: #90cdf4; font-weight: bold; font-size: 0.9rem; min-height: 36px; padding: 0 10px; cursor: pointer; white-space: nowrap; }
+
         .stats-board { margin-top: 20px; padding: 15px; background: #f8f9fa; border-radius: 10px; border: 1px solid #e2e8f0; }
         .stats-title { font-size: 0.95rem; font-weight: bold; margin-bottom: 8px; color: #4a5568; }
         .stats-row { display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 5px; }
         .stats-val { font-weight: bold; color: var(--primary); }
 
-        .ai-coach-card { margin-top: 20px; padding: 15px; background: #f0f4ff; border-radius: 12px; border: 1px solid #d0e0ff; position: relative; }
-        .ai-title { font-size: 0.95rem; font-weight: bold; color: #1a365d; display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
-        .ai-content { font-size: 0.85rem; color: #2d3748; line-height: 1.5; white-space: pre-wrap; }
-        .ai-refresh-btn { background: #4a90e2; color: white; border: none; border-radius: 6px; padding: 4px 8px; font-size: 0.75rem; cursor: pointer; font-weight: bold; margin-top: 8px; float: right; }
-
-        .routine-guide-box { width: 100%; max-width: 450px; background: var(--card-bg); padding: 20px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
-        .guide-title { font-size: 1.1rem; font-weight: bold; margin-bottom: 12px; color: #2d3748; border-bottom: 2px solid #edf2f7; padding-bottom: 5px; text-align: center;}
-        .routine-card { margin-bottom: 15px; padding: 12px; border-radius: 8px; }
-        .routine-card.a-style { background: #fff5f5; border-left: 4px solid var(--accent-a); }
-        .routine-card.b-style { background: #e6fffa; border-left: 4px solid var(--accent-b); }
-        .routine-card h3 { font-size: 0.95rem; margin-bottom: 6px; color: #2d3748; }
-        .routine-card p { font-size: 0.85rem; color: #4a5568; line-height: 1.5; white-space: pre-wrap; }
-        
         #loading { text-align: center; font-size: 0.9rem; color: #666; margin-bottom: 10px; }
     </style>
 </head>
@@ -102,7 +122,7 @@
         
         <div class="mypage-layer" id="mypageLayer">
             <button class="mypage-close-btn" id="mypageCloseBtn">✕</button>
-            <div class="mypage-title">👤 내 신체 정보 및 루틴 설정</div>
+            <div class="mypage-title">👤 내 신체 정보 및 목표</div>
             <div class="form-group">
                 <label>키 (cm)</label>
                 <input type="number" id="userHeight" placeholder="예: 175">
@@ -110,14 +130,6 @@
             <div class="form-group">
                 <label>몸무게 (kg)</label>
                 <input type="number" id="userWeight" placeholder="예: 70">
-            </div>
-            <div class="form-group">
-                <label style="color:var(--accent-a);">🔴 A 루틴 설정 내용</label>
-                <textarea id="routineADesc" placeholder="예: 스쿼트, 원암 덤벨 로우, 해머 컬"></textarea>
-            </div>
-            <div class="form-group">
-                <label style="color:var(--accent-b);">🟢 B 루틴 설정 내용</label>
-                <textarea id="routineBDesc" placeholder="예: 푸쉬업, 사레레 3kg 30회, 플랭크"></textarea>
             </div>
             <div class="form-group">
                 <label>장기 목표</label>
@@ -131,7 +143,7 @@
                 <label>특이사항 (선택)</label>
                 <textarea id="userMemo" placeholder="예: 오른쪽 무릎 주의"></textarea>
             </div>
-            <button class="etc-btn" id="saveMypage" style="width:100%; padding: 8px; margin-top: 5px; font-size: 0.85rem;">설정 및 루틴 저장</button>
+            <button class="etc-btn" id="saveMypage" style="width:100%; padding: 8px; margin-top: 5px; font-size: 0.85rem;">저장</button>
         </div>
     </div>
 
@@ -145,36 +157,39 @@
     
     <div class="calendar-grid" id="calendarGrid"></div>
     
-    <div class="record-box">
+    <div class="record-box" id="recordBox">
         <div class="selected-date-title" id="selectedDateText">날짜를 선택해 주세요</div>
-        
-        <div class="options-grid">
-            <button class="option-btn" data-type="A">🔴 A루틴</button>
-            <button class="option-btn" data-type="B">🟢 B루틴</button>
-            <button class="option-btn" data-type="Run">🟡 달리기</button>
-            <button class="option-btn" data-type="Rest">⚪ 휴식</button>
-        </div>
-        
-        <div class="run-distance-box" id="runDistanceBox">
-            <span>🏃‍♂️ 러닝 거리 입력:</span>
-            <input type="number" step="0.1" class="run-input" id="runDistanceInput" placeholder="0.0">
-            <span>km</span>
-            <button class="etc-btn" id="saveDistance" style="padding: 5px 10px; font-size: 0.85rem;">저장</button>
-        </div>
-        
-        <div class="etc-box">
-            <input type="text" class="etc-input" id="etcInput" placeholder="기타 항목 직접 입력 (예: 밴드풀업)">
-            <button class="etc-btn" id="saveEtc">추가</button>
-        </div>
-        
-        <div class="badge-list" id="dayBadgeList"></div>
-    </div>
+        <div class="record-list" id="recordList"></div>
 
-    <div class="ai-coach-card">
-        <div class="ai-title">🤖 Gemini 전담 AI 코치 조언</div>
-        <div class="ai-content" id="aiResponseText">클라우드 원격 서버에서 인증 동기화 중... 🤖⏳</div>
-        <button class="ai-refresh-btn" id="askAiBtn">기록 다시 분석하기</button>
-        <div style="clear:both;"></div>
+        <div class="section" id="favSection">
+            <div class="section-head">
+                <span class="section-title">⭐ 자주 쓰는 세트</span>
+                <button class="text-btn" id="editToggle">버튼 편집</button>
+            </div>
+            <div class="edit-hint">고치거나 지울 버튼을 눌러 주세요. 순서도 바꿀 수 있어요.</div>
+            <div class="fav-grid" id="favGrid"></div>
+        </div>
+
+        <div class="section">
+            <div class="section-head"><span class="section-title">직접 골라서 기록</span></div>
+            <div id="pickers"></div>
+            <div class="preview empty" id="preview"></div>
+            <div class="action-row">
+                <button class="sub-btn" id="saveFav">⭐ 세트로 저장</button>
+                <button class="main-btn" id="recordBtn">기록하기</button>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-head">
+                <span class="section-title">휴식 · 메모</span>
+                <button class="text-btn" id="restBtn">⚪ 휴식으로 기록</button>
+            </div>
+            <div class="etc-box">
+                <input type="text" class="etc-input" id="etcInput" placeholder="예: 왼쪽 팔 약간 통증" aria-label="메모">
+                <button class="etc-btn" id="saveEtc">추가</button>
+            </div>
+        </div>
     </div>
 
     <div class="stats-board">
@@ -184,29 +199,34 @@
             <span class="stats-val" id="monthStats">0.0%</span>
         </div>
         <div class="stats-row">
-            <span>올해 실천률 (7/1 기준) :</span>
+            <span id="yearLabel">올해 실천률 :</span>
             <span class="stats-val" id="yearStats">0.0%</span>
         </div>
     </div>
 </div>
 
-<div class="routine-guide-box">
-    <div class="guide-title">📋 내 루틴 가이드북</div>
-    <div class="routine-card a-style">
-        <h3>🔴 A 루틴 요약</h3>
-        <p id="guideTextA">마이페이지에서 루틴 내용을 설정해 주세요.</p>
-    </div>
-    <div class="routine-card b-style">
-        <h3>🟢 B 루틴 요약</h3>
-        <p id="guideTextB">마이페이지에서 루틴 내용을 설정해 주세요.</p>
-    </div>
-</div>
+<dialog id="editDialog">
+    <form id="editForm" novalidate>
+        <h3 id="dlgTitle"></h3>
+        <div id="dlgFields"></div>
+        <p class="dialog-error" id="dlgError" role="alert"></p>
+        <div class="action-row" id="dlgMoveRow">
+            <button type="button" class="sub-btn" id="dlgPrev">◀ 앞으로</button>
+            <button type="button" class="sub-btn" id="dlgNext">뒤로 ▶</button>
+            <button type="button" class="sub-btn" id="dlgDelete" style="color:#c53030;">삭제</button>
+        </div>
+        <div class="action-row">
+            <button type="button" class="sub-btn" id="dlgCancel">닫기</button>
+            <button type="submit" class="main-btn">저장</button>
+        </div>
+    </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button id="toastUndo">취소</button></div>
 
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import { getFirestore, doc, setDoc, deleteDoc, getDocs, collection, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-    import { getRemoteConfig, fetchAndActivate, getString } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-remote-config.js";
-    import { GoogleGenerativeAI } from "https://esm.run/@google/generative-ai";
 
     const firebaseConfig = {
         apiKey: "AIzaSyBKB-jF9gcxB1SSgmBoitd_bcjW7tRosB0",
@@ -217,402 +237,499 @@
         appId: "1:292085015914:web:02fc103748068644f9f113",
         measurementId: "G-W766339PZZ"
     };
+    const db = getFirestore(initializeApp(firebaseConfig));
+    const profileRef = doc(db, "userProfile", "profile");
+    const $ = id => document.getElementById(id);
 
-    const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
-    const remoteConfig = getRemoteConfig(app);
-    remoteConfig.settings.minimumFetchIntervalMillis = 0; 
+    // 기록을 시작한 날. 첫해 실천률은 이날부터, 다음 해부터는 1월 1일부터 계산합니다.
+    const FIRST_DAY = "2026-07-01";
+    const colors = { A: '#ff6b6b', B: '#4ecdc4', Set: '#4a90e2', Run: '#ffbe0b', Rest: '#a2a2a2', Etc: '#718096' };
+
+    // 처음 보이는 버튼 (기존 기록을 바탕으로 구성). 화면에서 고치면 Firebase에 저장된 값이 대신 쓰입니다.
+    const DEFAULT_BUTTONS = {
+        favorites: [
+            { name: "스쿼트" },
+            { name: "원암덤벨로우", weight: "7kg", reps: "15회" },
+            { name: "해머컬", weight: "7kg", reps: "15회" },
+            { name: "사레레", weight: "3kg", reps: "30회" },
+            { name: "인클라인 푸쉬업", reps: "10회" },
+            { name: "플랭크 트위스트", reps: "30회" },
+            { name: "플랭크", reps: "1분 40초" },
+            { name: "밴드풀업", reps: "10회", sets: "3세트" },
+            { name: "딥스", reps: "6회", sets: "3세트" },
+            { name: "달리기", km: "6" },
+            { name: "달리기", km: "7" }
+        ],
+        exercises: [
+            { name: "스쿼트" }, { name: "원암덤벨로우" }, { name: "해머컬" }, { name: "사레레" },
+            { name: "인클라인 푸쉬업" }, { name: "플랭크" }, { name: "플랭크 트위스트" }, { name: "밴드풀업" },
+            { name: "어시스트 풀업" }, { name: "풀업" }, { name: "딥스" }, { name: "밴드딥스" },
+            { name: "케틀벨 스윙" }, { name: "달리기", dist: true }
+        ],
+        weight: ["3kg", "5kg", "7kg", "10kg"],
+        reps: ["3회", "5회", "6회", "10회", "15회", "20회", "30회", "1분 40초"],
+        sets: ["1세트", "2세트", "3세트", "4세트", "5세트"],
+        km: ["3km", "5km", "6km", "7km", "8km", "10km"]
+    };
+    const GROUPS = {
+        weight: { label: "무게", unit: "kg", hint: "예: 8" },
+        reps: { label: "횟수·시간", unit: "회", hint: "예: 12 또는 1분" },
+        sets: { label: "세트", unit: "세트", hint: "예: 4" },
+        km: { label: "거리", unit: "km", hint: "예: 12" }
+    };
 
     let currentDate = new Date();
-    let selectedDateStr = getFormattedDate(currentDate);
-    let workoutData = {}; 
-    
-    // 🔥 최적화 1: API 키를 전역 변수로 단 한 번만 로드하여 네트워크 비용 절약
-    let geminiApiKey = "";
-
-    // 🔥 최적화 2: 버튼 연타 시 AI 중복 호출을 막기 위한 디바운스 타이머 설정
-    let aiSyncTimer = null; 
-
-    const monthNames = ["1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"];
-    const colors = { A: '#ff6b6b', B: '#4ecdc4', Run: '#ffbe0b', Rest: '#a2a2a2', Etc: '#718096' };
+    currentDate.setDate(1); // 31일에 달을 넘길 때 한 달을 건너뛰지 않도록 항상 1일 기준
+    let selectedDateStr = getFormattedDate(new Date());
+    let workoutData = {};
+    let buttons = structuredClone(DEFAULT_BUTTONS);
+    let routineText = { A: "", B: "" };
+    let recordsReady = false, profileReady = false;
+    let editing = false;
+    let pick = {};
 
     function getFormattedDate(date) {
         return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
     }
+    function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        if (tag === 'button') node.type = 'button';
+        return node;
+    }
+    // 숫자만 쓰면 단위를 붙여 줍니다. (12 → 12회)
+    function withUnit(value, group) {
+        const v = (value || "").trim();
+        return /^\d+(\.\d+)?$/.test(v) ? v + GROUPS[group].unit : v;
+    }
+    const kmNumber = v => (v || "").trim().replace(/\s*km$/i, "");
+    const isDistance = name => name === "달리기" || buttons.exercises.some(e => e.name === name && e.dist);
 
-    const userIconBtn = document.getElementById('userIconBtn');
-    const mypageLayer = document.getElementById('mypageLayer');
-    const mypageCloseBtn = document.getElementById('mypageCloseBtn');
-
-    userIconBtn.addEventListener('click', () => mypageLayer.classList.toggle('active'));
-    mypageCloseBtn.addEventListener('click', () => mypageLayer.classList.remove('active'));
-
-    async function loadMypageData() {
-        try {
-            const docRef = doc(db, "userProfile", "profile");
-            const docSnap = await getDoc(docRef);
-            if (docSnap.exists()) {
-                const data = docSnap.data();
-                document.getElementById('userHeight').value = data.height || "";
-                document.getElementById('userWeight').value = data.weight || "";
-                document.getElementById('routineADesc').value = data.routineA || "";
-                document.getElementById('routineBDesc').value = data.routineB || "";
-                document.getElementById('longGoal').value = data.longGoal || "";
-                document.getElementById('shortGoal').value = data.shortGoal || "";
-                document.getElementById('userMemo').value = data.memo || "";
-
-                if(data.routineA) document.getElementById('guideTextA').innerText = data.routineA;
-                if(data.routineB) document.getElementById('guideTextB').innerText = data.routineB;
-            }
-        } catch (e) { console.error("프로필 로드 에러:", e); }
+    function detailText(item) {
+        return (item.km ? [`${item.km}km`] : [item.weight, item.reps, item.sets]).filter(Boolean).join(" · ");
+    }
+    function toRecord(item) {
+        if (item.km || isDistance(item.name)) {
+            return { type: "Run", name: item.name, km: item.km || "", text: `🟡 ${item.name}${item.km ? ` (${item.km}km)` : ""}` };
+        }
+        const record = { type: "Set", name: item.name, text: [item.name, item.weight, item.reps, item.sets].filter(Boolean).join(" ") };
+        ["weight", "reps", "sets"].forEach(k => { if (item[k]) record[k] = item[k]; });
+        return record;
     }
 
-    document.getElementById('saveMypage').addEventListener('click', async () => {
-        const height = document.getElementById('userHeight').value;
-        const weight = document.getElementById('userWeight').value;
-        const routineA = document.getElementById('routineADesc').value;
-        const routineB = document.getElementById('routineBDesc').value;
-        const longGoal = document.getElementById('longGoal').value;
-        const shortGoal = document.getElementById('shortGoal').value;
-        const memo = document.getElementById('userMemo').value;
+    /* ---------- 알림 ---------- */
+    let toastTimer = null;
+    function toast(message, undo) {
+        clearTimeout(toastTimer);
+        $('toastText').textContent = message;
+        $('toastUndo').hidden = !undo;
+        $('toastUndo').onclick = () => { $('toast').hidden = true; undo(); };
+        $('toast').hidden = false;
+        toastTimer = setTimeout(() => { $('toast').hidden = true; }, undo ? 5000 : 3000);
+    }
 
+    /* ---------- 저장 ---------- */
+    async function saveDay(dateStr, entries, message, canUndo = true) {
+        if (!recordsReady) { toast("기록을 아직 불러오지 못했어요. 새로고침해 주세요."); return; }
+        const before = workoutData[dateStr] || [];
+        if (entries.length) workoutData[dateStr] = entries; else delete workoutData[dateStr];
+        renderKeepingPosition();
+        toast(message, canUndo ? () => saveDay(dateStr, before, "되돌렸어요", false) : null);
         try {
-            await setDoc(doc(db, "userProfile", "profile"), {
-                height, weight, routineA, routineB, longGoal, shortGoal, memo
-            });
-            alert("정보가 성공적으로 동기화되었습니다! 💪");
-            mypageLayer.classList.remove('active');
-            
-            if(routineA) document.getElementById('guideTextA').innerText = routineA;
-            if(routineB) document.getElementById('guideTextB').innerText = routineB;
-            
-            triggerDebouncedAiCoaching();
-        } catch (e) { alert("저장 실패"); }
-    });
-
-    async function loadAllDataFromFirebase() {
-        try {
-            const querySnapshot = await getDocs(collection(db, "workouts"));
-            workoutData = {};
-            querySnapshot.forEach((doc) => {
-                workoutData[doc.id] = doc.data().exercises;
-            });
-            document.getElementById('loading').style.display = 'none';
-            initCalendar();
+            const ref = doc(db, "workouts", dateStr);
+            if (entries.length) await setDoc(ref, { exercises: entries });
+            else await deleteDoc(ref);
         } catch (error) {
-            console.error("데이터 로드 실패:", error);
-            document.getElementById('loading').innerText = "데이터 로드 실패 ❌";
+            console.error(error);
+            if ((workoutData[dateStr] || []) === entries || !entries.length) {
+                if (before.length) workoutData[dateStr] = before; else delete workoutData[dateStr];
+                renderKeepingPosition();
+            }
+            toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요.");
         }
     }
-
-    async function syncWithFirebase(dateStr) {
-        try {
-            if (workoutData[dateStr] && workoutData[dateStr].length > 0) {
-                await setDoc(doc(db, "workouts", dateStr), {
-                    exercises: workoutData[dateStr]
-                });
-            } else {
-                await deleteDoc(doc(db, "workouts", dateStr));
-                if (workoutData[dateStr]) delete workoutData[dateStr];
-            }
-            calculateAchievements(); 
-            initCalendar();
-            
-            // 🔥 최적화 2 적용: 운동 기록 조작 시 바로 AI를 부르지 않고 2.5초 대기
-            // 사용자가 여러 버튼을 누르는 동안 이전 타이머를 취소하고 마지막 조작 2.5초 후 1번만 실행
-            triggerDebouncedAiCoaching();
-        } catch (error) { console.error(error); }
+    function addRecord(record) {
+        // 운동을 기록하면 그날의 '휴식' 표시는 빠집니다.
+        const entries = (workoutData[selectedDateStr] || []).filter(e => record.type === "Etc" || e.type !== "Rest");
+        saveDay(selectedDateStr, [...entries, record], `${record.text} 기록했어요`);
     }
-
-    function triggerDebouncedAiCoaching() {
-        clearTimeout(aiSyncTimer);
-        aiSyncTimer = setTimeout(() => {
-            getAiCoachingAdvice();
-        }, 2500); 
-    }
-
-    // 🔥 최적화 3: 스트리밍 기술(generateContentStream) 적용하여 체감 속도 극대화
-    async function getAiCoachingAdvice() {
-        const aiTextEl = document.getElementById('aiResponseText');
-        
-        if (!geminiApiKey) {
-            aiTextEl.innerText = "⚠️ API 키를 가져오지 못했습니다. 앱을 새로고침 해주세요.";
-            return;
-        }
-
-        aiTextEl.innerText = "분석 중... 🤖⏳";
-
-        try {
-            const last7Days = [];
-            for (let i = 6; i >= 0; i--) {
-                const d = new Date();
-                d.setDate(d.getDate() - i);
-                last7Days.push(getFormattedDate(d));
-            }
-
-            let workoutHistorySummary = "";
-            last7Days.forEach(dateStr => {
-                const currentDayEntries = workoutData[dateStr] || [];
-                if(currentDayEntries.length === 0) {
-                    workoutHistorySummary += `${dateStr}: 휴식 또는 기록 없음\n`;
-                } else {
-                    const exString = currentDayEntries.map(e => e.text).join(", ");
-                    workoutHistorySummary += `${dateStr}: ${exString}\n`;
-                }
-            });
-
-            const h = document.getElementById('userHeight').value || "미입력";
-            const w = document.getElementById('userWeight').value || "미입력";
-            const rA = document.getElementById('routineADesc').value || "정의되지 않음";
-            const rB = document.getElementById('routineBDesc').value || "정의되지 않음";
-            const lg = document.getElementById('longGoal').value || "미입력";
-            const sg = document.getElementById('shortGoal').value || "미입력";
-            const memo = document.getElementById('userMemo').value || "없음";
-
-            const promptText = `
-            너는 아주 전문적이고 날카로운 헬스&러닝 트레이너 코치야. 
-            사용자의 프로필과 최근 일주일 운동 기록을 분석해서 아래 양식에 맞게 3~4줄 내외로 코칭해 줘. 다른 쓸데 없는 말은 하지 않아도 돼. 
-            특히 최근 일주일 운동 중 가장 최근 운동이 오늘 운동에 영향을 준다는 점을 명심해. 운동방법 조언은 구체적으로 자세하게 조언해. 
-
-            
-            1. 오늘 운동 추천: 오늘 당장 수행하기 가장 좋은 맞춤형 운동 (루틴 A, B, 달리기, 휴식 중 선택 및 그 이유)
-              *만약 오늘 운동을 했다면 다음 운동 추천
-            2. 장기적 방향성: 사용자의 장기 목표 달성을 위해 앞으로 집중해야 할 훈련 방향성 조언
-
-            [사용자 프로필]
-            - 키: ${h}cm / 몸무게: ${w}kg
-            - 장기 목표: ${lg}
-            - 단기 목표: ${sg}
-            - 신체 특이사항 및 메모: ${memo}
-            - A 루틴: ${rA}
-            - B 루틴: ${rB}
-
-            [최근 일주일간의 실제 운동 일지 순서]
-            ${workoutHistorySummary}
-            `;
-            const aiEngine = new GoogleGenerativeAI(geminiApiKey);
-            const model = aiEngine.getGenerativeModel({ model: "gemini-2.5-flash" });
-
-            // 🔥 실시간 스트리밍 처리 (타이핑 효과처럼 글자가 즉시 나옴)
-            const result = await model.generateContentStream(promptText);
-            
-            aiTextEl.innerText = ""; // 기존 로딩 텍스트 지우기
-            for await (const chunk of result.stream) {
-                aiTextEl.innerText += chunk.text();
-            }
-
-        } catch (error) {
-            console.error("스트리밍 AI 에러:", error);
-            aiTextEl.innerText = `⚠️ 조언을 불러오지 못했습니다. (${error.message})`;
-        }
-    }
-
-    document.getElementById('askAiBtn').addEventListener('click', () => {
-        clearTimeout(aiSyncTimer); // 수동 클릭 시 예약된 자동 실행 취소
-        getAiCoachingAdvice();
-    });
-
-    function initCalendar() {
-        const year = currentDate.getFullYear();
-        const month = currentDate.getMonth();
-        
-        document.getElementById('currentMonthYear').innerText = `${year}년 ${monthNames[month]}`;
-        
-        const firstDayIndex = new Date(year, month, 1).getDay();
-        const lastDay = new Date(year, month + 1, 0).getDate();
-        
-        const grid = document.getElementById('calendarGrid');
-        grid.innerHTML = '';
-        
-        const daysOfWeek = ['일', '월', '화', '수', '목', '금', '토'];
-        daysOfWeek.forEach(d => {
-            const el = document.createElement('div');
-            el.className = 'day-name';
-            el.innerText = d;
-            grid.appendChild(el);
+    async function saveButtons(next) {
+        if (!profileReady) { toast("버튼 설정을 아직 불러오지 못했어요. 새로고침해 주세요."); return false; }
+        const before = buttons;
+        buttons = next;
+        renderButtons();
+        setDoc(profileRef, { buttons: next }, { merge: true }).catch(error => {
+            console.error(error);
+            if (buttons === next) { buttons = before; renderButtons(); }
+            toast("버튼을 저장하지 못했어요. 인터넷 연결을 확인해 주세요.");
         });
-        
-        for (let i = 0; i < firstDayIndex; i++) {
-            grid.appendChild(document.createElement('div'));
-        }
-        
+        return true;
+    }
+
+    /* ---------- 달력 ---------- */
+    function renderCalendar() {
+        const year = currentDate.getFullYear(), month = currentDate.getMonth();
+        $('currentMonthYear').textContent = `${year}년 ${month + 1}월`;
+        const grid = $('calendarGrid');
+        grid.innerHTML = '';
+        ['일', '월', '화', '수', '목', '금', '토'].forEach(d => grid.appendChild(el('div', 'day-name', d)));
+        for (let i = 0; i < new Date(year, month, 1).getDay(); i++) grid.appendChild(el('div'));
+
         const todayStr = getFormattedDate(new Date());
+        const lastDay = new Date(year, month + 1, 0).getDate();
         for (let i = 1; i <= lastDay; i++) {
-            const dayEl = document.createElement('div');
-            dayEl.className = 'day';
-            const thisDateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
-            
-            dayEl.innerHTML = `<span>${i}</span><div class="dots"></div>`;
-            if (thisDateStr === todayStr) dayEl.classList.add('today');
-            if (thisDateStr === selectedDateStr) dayEl.classList.add('selected');
-            
-            const dotsEl = dayEl.querySelector('.dots');
-            if (workoutData[thisDateStr]) {
-                workoutData[thisDateStr].forEach(item => {
-                    const dot = document.createElement('span');
-                    dot.className = 'dot';
-                    dot.style.backgroundColor = colors[item.type] || colors.Etc;
-                    dotsEl.appendChild(dot);
-                });
-            }
-            
-            dayEl.addEventListener('click', () => {
-                selectedDateStr = thisDateStr;
-                initCalendar();
+            const dateStr = getFormattedDate(new Date(year, month, i));
+            const dayEl = el('div', 'day');
+            dayEl.appendChild(el('span', '', i));
+            if (dateStr === todayStr) dayEl.classList.add('today');
+            if (dateStr === selectedDateStr) dayEl.classList.add('selected');
+            const dots = el('div', 'dots');
+            // 하루에 여러 개를 기록해도 점은 종류별로 하나씩만
+            new Set((workoutData[dateStr] || []).map(e => e.type)).forEach(type => {
+                const dot = el('span', 'dot');
+                dot.style.backgroundColor = colors[type] || colors.Etc;
+                dots.appendChild(dot);
             });
+            dayEl.appendChild(dots);
+            dayEl.addEventListener('click', () => { selectedDateStr = dateStr; renderCalendar(); renderRecords(); });
             grid.appendChild(dayEl);
         }
-        
-        updateInputSection();
+    }
+    function moveMonth(step) { currentDate.setMonth(currentDate.getMonth() + step); renderCalendar(); }
+    $('prevMonth').addEventListener('click', () => moveMonth(-1));
+    $('nextMonth').addEventListener('click', () => moveMonth(1));
+
+    /* ---------- 선택한 날짜의 기록 ---------- */
+    function renderRecords() {
+        const [, m, d] = selectedDateStr.split('-').map(Number);
+        $('selectedDateText').textContent = `${m}월 ${d}일 기록`;
+        const list = $('recordList');
+        list.innerHTML = '';
+        const entries = workoutData[selectedDateStr] || [];
+        if (!entries.length) list.appendChild(el('div', 'record-empty', '아직 기록이 없어요. 아래 버튼을 눌러 기록하세요.'));
+
+        entries.forEach((entry, idx) => {
+            const row = el('div', 'record-row');
+            row.style.setProperty('--row-color', colors[entry.type] || colors.Etc);
+            const editable = ['Set', 'Run', 'Etc'].includes(entry.type);
+            const main = el(editable ? 'button' : 'div', 'record-main', entry.type === 'Set' ? entry.name : entry.text);
+            const sub = entry.type === 'Set' ? detailText(entry) : routineText[entry.type];
+            if (sub) main.appendChild(el('small', '', sub));
+            if (editable) main.addEventListener('click', () => editRecord(selectedDateStr, idx));
+            const del = el('button', 'record-del', '✕');
+            del.setAttribute('aria-label', `${entry.text} 삭제`);
+            del.addEventListener('click', () => saveDay(selectedDateStr, entries.filter((_, i) => i !== idx), '삭제했어요'));
+            row.append(main, del);
+            list.appendChild(row);
+        });
+    }
+    // 기록이 늘어 화면이 밀려도 누르던 버튼이 제자리에 있도록 스크롤을 맞춥니다.
+    function renderKeepingPosition() {
+        const top = $('favSection').getBoundingClientRect().top;
+        renderCalendar(); renderRecords(); renderStats();
+        window.scrollBy(0, $('favSection').getBoundingClientRect().top - top);
     }
 
-    function updateInputSection() {
-        const [y, m, d] = selectedDateStr.split('-');
-        document.getElementById('selectedDateText').innerText = `${parseInt(m)}월 ${parseInt(d)}일 운동 선택`;
-        
-        const currentEntries = workoutData[selectedDateStr] || [];
-        
-        let hasRun = false;
-        let runKm = "";
+    /* ---------- 버튼 ---------- */
+    function renderButtons() {
+        $('recordBox').classList.toggle('editing', editing);
+        $('editToggle').classList.toggle('on', editing);
+        $('editToggle').textContent = editing ? '편집 끝' : '버튼 편집';
 
-        document.querySelectorAll('.option-btn').forEach(btn => {
-            const type = btn.getAttribute('data-type');
-            const found = currentEntries.find(e => e.type === type);
-            if (found) {
-                btn.classList.add('active');
-                if(type === "Run") { hasRun = true; runKm = found.km || ""; }
-            }
-            else btn.classList.remove('active');
+        const grid = $('favGrid');
+        grid.innerHTML = '';
+        buttons.favorites.forEach((fav, idx) => {
+            const btn = el('button', 'fav-btn');
+            btn.append(el('b', '', fav.name), el('span', '', detailText(fav)));
+            btn.addEventListener('click', () => editing ? editFavorite(idx) : addRecord(toRecord(fav)));
+            grid.appendChild(btn);
         });
-        
-        const runBox = document.getElementById('runDistanceBox');
-        const runInput = document.getElementById('runDistanceInput');
-        if(hasRun) {
-            runBox.classList.add('active');
-            runInput.value = runKm;
-        } else {
-            runBox.classList.remove('active');
-            runInput.value = "";
+        const addFav = el('button', 'fav-btn add-chip', '+ 세트 추가');
+        addFav.addEventListener('click', () => editFavorite(-1));
+        grid.appendChild(addFav);
+
+        const pickers = $('pickers');
+        pickers.innerHTML = '';
+        addPicker('exercises', '운동', buttons.exercises.map(e => e.name), 'name');
+        (pick.name && isDistance(pick.name) ? ['km'] : ['weight', 'reps', 'sets'])
+            .forEach(g => addPicker(g, GROUPS[g].label, buttons[g], g));
+        renderPreview();
+
+        function addPicker(group, label, values, key) {
+            pickers.appendChild(el('div', 'pick-label', label));
+            const chips = el('div', 'chips');
+            values.forEach((value, idx) => {
+                const active = !editing && pick[key] === value;
+                const chip = el('button', 'chip' + (active ? ' active' : ''), value);
+                chip.setAttribute('aria-pressed', active);
+                chip.addEventListener('click', () => {
+                    if (editing) return editChip(group, idx);
+                    if (active) delete pick[key]; else pick[key] = value;
+                    renderButtons();
+                });
+                chips.appendChild(chip);
+            });
+            const add = el('button', 'chip add-chip', '+');
+            add.setAttribute('aria-label', `${label} 버튼 추가`);
+            add.addEventListener('click', () => editChip(group, -1));
+            chips.appendChild(add);
+            pickers.appendChild(chips);
         }
-        
-        const badgeList = document.getElementById('dayBadgeList');
-        badgeList.innerHTML = '';
-        currentEntries.forEach((entry, idx) => {
-            const badge = document.createElement('span');
-            badge.className = `badge ${entry.type}`;
-            badge.innerText = entry.text;
-            badge.style.cursor = 'pointer';
-            badge.addEventListener('click', () => removeEntry(idx));
-            badgeList.appendChild(badge);
-        });
     }
+    function pickedItem() {
+        if (!pick.name) return null;
+        const keys = isDistance(pick.name) ? ['km'] : ['weight', 'reps', 'sets'];
+        const item = { name: pick.name };
+        keys.forEach(k => { if (pick[k]) item[k] = k === 'km' ? kmNumber(pick[k]) : pick[k]; });
+        return item;
+    }
+    function renderPreview() {
+        const item = pickedItem();
+        $('preview').classList.toggle('empty', !item);
+        $('preview').textContent = item ? [item.name, detailText(item)].filter(Boolean).join(" · ") : '운동부터 차례로 눌러 주세요. 필요 없는 칸은 건너뛰어도 돼요.';
+        $('recordBtn').disabled = $('saveFav').disabled = !item || editing;
+    }
+    const sameItem = (a, b) => a.name === b.name && detailText(a) === detailText(b);
 
-    function calculateAchievements() {
-        const today = new Date();
-        const currentYear = today.getFullYear();
-        const currentMonth = today.getMonth(); 
-        
-        let monthTrained = 0;
-        let monthTotalDays = today.getDate(); 
-        
-        let yearTrained = 0;
-        const startPeriod = new Date(currentYear, 6, 1); 
-        let yearTotalDays = Math.floor((today - startPeriod) / (1000 * 60 * 60 * 24)) + 1;
-        
-        if (yearTotalDays < 1) { yearTotalDays = 1; }
+    $('editToggle').addEventListener('click', () => { editing = !editing; renderButtons(); });
+    $('recordBtn').addEventListener('click', () => {
+        const item = pickedItem();
+        pick = {};
+        renderButtons();
+        addRecord(toRecord(item));
+    });
+    $('saveFav').addEventListener('click', async () => {
+        const item = pickedItem();
+        if (buttons.favorites.some(f => sameItem(f, item))) { toast("이미 자주 쓰는 세트에 있어요."); return; }
+        if (await saveButtons({ ...buttons, favorites: [...buttons.favorites, item] })) toast("자주 쓰는 세트에 추가했어요.");
+    });
+    $('restBtn').addEventListener('click', () => {
+        const entries = workoutData[selectedDateStr] || [];
+        if (entries.some(e => e.type === 'Rest')) { toast("이미 휴식으로 기록되어 있어요."); return; }
+        saveDay(selectedDateStr, [...entries, { type: 'Rest', text: '⚪ 휴식' }], "휴식으로 기록했어요");
+    });
+    function addMemo() {
+        const text = $('etcInput').value.trim();
+        if (!text || !recordsReady) return;
+        $('etcInput').value = '';
+        addRecord({ type: 'Etc', text });
+    }
+    $('saveEtc').addEventListener('click', addMemo);
+    $('etcInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) addMemo(); });
 
-        Object.keys(workoutData).forEach(dateStr => {
-            const d = new Date(dateStr);
-            const entries = workoutData[dateStr] || [];
-            
-            const isWorkoutDay = entries.some(e => e.type === 'A' || e.type === 'B' || e.type === 'Run' || e.type === 'Etc');
-            
-            if (isWorkoutDay) {
-                if (d.getFullYear() === currentYear && d.getMonth() === currentMonth && d <= today) {
-                    monthTrained++;
+    /* ---------- 추가·수정 창 ---------- */
+    let dlg = null;
+    // fields: [{key, label, value, hint, check}], onSave는 문제가 있으면 안내 문구를 돌려줍니다.
+    function openDialog({ title, fields, onSave, onDelete, onMove, onInput }) {
+        dlg = { onSave, onDelete, onMove, onInput };
+        $('dlgTitle').textContent = title;
+        $('dlgError').textContent = '';
+        $('dlgFields').innerHTML = '';
+        fields.forEach(f => {
+            const label = el('label', f.check ? 'check' : 'field');
+            const input = el('input');
+            input.name = f.key;
+            if (f.check) { input.type = 'checkbox'; input.checked = !!f.value; label.append(input, f.label); }
+            else { input.type = 'text'; input.value = f.value || ''; input.placeholder = f.hint || ''; input.autocomplete = 'off'; label.append(f.label, input); }
+            $('dlgFields').appendChild(label);
+        });
+        $('dlgMoveRow').hidden = !onDelete;
+        $('dlgPrev').hidden = $('dlgNext').hidden = !onMove;
+        onInput?.(dialogValues());
+        $('editDialog').showModal();
+    }
+    function dialogValues() {
+        const values = {};
+        $('dlgFields').querySelectorAll('input').forEach(i => { values[i.name] = i.type === 'checkbox' ? i.checked : i.value.trim(); });
+        return values;
+    }
+    const closeDialog = () => $('editDialog').close();
+    $('dlgFields').addEventListener('input', () => dlg.onInput?.(dialogValues()));
+    $('dlgCancel').addEventListener('click', closeDialog);
+    $('dlgDelete').addEventListener('click', () => { dlg.onDelete(); closeDialog(); });
+    $('dlgPrev').addEventListener('click', () => dlg.onMove(-1));
+    $('dlgNext').addEventListener('click', () => dlg.onMove(1));
+    $('editForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const problem = dlg.onSave(dialogValues());
+        if (problem) $('dlgError').textContent = problem; else closeDialog();
+    });
+
+    // 버튼 목록 하나를 고치는 공통 동작 (저장·삭제·순서 이동)
+    function listActions(group, idx) {
+        const put = list => saveButtons({ ...buttons, [group]: list });
+        return {
+            store(value) {
+                const list = [...buttons[group]];
+                if (idx < 0) list.push(value); else list[idx] = value;
+                put(list);
+            },
+            onDelete: idx < 0 ? null : () => {
+                const before = buttons[group];
+                put(before.filter((_, i) => i !== idx));
+                toast("버튼을 삭제했어요", () => put(before));
+            },
+            onMove: idx < 0 ? null : step => {
+                const to = idx + step, list = [...buttons[group]];
+                if (to < 0 || to >= list.length) return;
+                [list[idx], list[to]] = [list[to], list[idx]];
+                idx = to;
+                put(list);
+                $('dlgError').textContent = '';
+                $('dlgTitle').textContent = `${to + 1}번째로 옮겼어요`;
+            },
+            isDuplicate: same => buttons[group].some((v, i) => i !== idx && same(v))
+        };
+    }
+    function editChip(group, idx) {
+        const act = listActions(group, idx);
+        const verb = idx < 0 ? '추가' : '수정';
+        if (group === 'exercises') {
+            const cur = buttons.exercises[idx] || {};
+            openDialog({
+                title: `운동 버튼 ${verb}`, ...act,
+                fields: [
+                    { key: 'name', label: '운동 이름', value: cur.name, hint: '예: 런지' },
+                    { key: 'dist', label: '거리(km)로 기록하는 운동', value: cur.dist, check: true }
+                ],
+                onSave({ name, dist }) {
+                    if (!name) return '운동 이름을 적어 주세요.';
+                    if (act.isDuplicate(v => v.name === name)) return '같은 이름의 버튼이 있어요.';
+                    if (pick.name === cur.name) delete pick.name;
+                    act.store(dist ? { name, dist: true } : { name });
                 }
-                if (d >= startPeriod && d <= today) {
-                    yearTrained++;
-                }
+            });
+            return;
+        }
+        const g = GROUPS[group];
+        openDialog({
+            title: `${g.label} 버튼 ${verb}`, ...act,
+            fields: [{ key: 'value', label: `${g.label} (숫자만 쓰면 '${g.unit}'가 붙어요)`, value: buttons[group][idx], hint: g.hint }],
+            onSave({ value }) {
+                const v = withUnit(value, group);
+                if (!v) return '내용을 적어 주세요.';
+                if (group === 'km' && !/^\d+(\.\d+)?$/.test(kmNumber(v))) return '거리는 숫자로 적어 주세요.';
+                if (act.isDuplicate(x => x === v)) return '같은 버튼이 있어요.';
+                if (pick[group] === buttons[group][idx]) delete pick[group];
+                act.store(v);
             }
         });
-
-        const monthRate = ((monthTrained / monthTotalDays) * 100).toFixed(1);
-        const yearRate = ((yearTrained / yearTotalDays) * 100).toFixed(1);
-
-        document.getElementById('monthStats').innerText = `${monthRate}% (${monthTrained}/${monthTotalDays}일)`;
-        document.getElementById('yearStats').innerText = `${yearRate}% (${yearTrained}/${yearTotalDays}일)`;
     }
-
-    document.querySelectorAll('.option-btn').forEach(btn => {
-        btn.addEventListener('click', function() {
-            const type = this.getAttribute('data-type');
-            let text = this.innerText;
-            
-            if (!workoutData[selectedDateStr]) workoutData[selectedDateStr] = [];
-            
-            const index = workoutData[selectedDateStr].findIndex(e => e.type === type);
-            if (index > -1) {
-                workoutData[selectedDateStr].splice(index, 1);
-            } else {
-                if(type === "Run") {
-                    workoutData[selectedDateStr].push({ type, text: "🟡 달리기", km: "" });
+    // 운동·무게·횟수·세트를 한 번에 고치는 창 (자주 쓰는 세트와 이미 남긴 기록에서 함께 사용)
+    function openItemDialog(title, item, options) {
+        const distance = name => isDistance(name) || (!!item.km && name === item.name);
+        openDialog({
+            title, ...options,
+            fields: [
+                { key: 'name', label: '운동', value: item.name, hint: '예: 해머컬' },
+                ...Object.keys(GROUPS).map(k => ({ key: k, label: GROUPS[k].label, value: item[k], hint: GROUPS[k].hint }))
+            ],
+            onInput({ name }) {
+                const d = distance(name);
+                Object.keys(GROUPS).forEach(k => {
+                    $('dlgFields').querySelector(`[name=${k}]`).parentElement.hidden = (k === 'km') !== d;
+                });
+            },
+            onSave(values) {
+                if (!values.name) return '운동 이름을 적어 주세요.';
+                const next = { name: values.name };
+                if (distance(values.name)) {
+                    const km = kmNumber(values.km);
+                    if (km && !/^\d+(\.\d+)?$/.test(km)) return '거리는 숫자로 적어 주세요.';
+                    if (km) next.km = km;
                 } else {
-                    workoutData[selectedDateStr].push({ type, text });
+                    ['weight', 'reps', 'sets'].forEach(k => { const v = withUnit(values[k], k); if (v) next[k] = v; });
                 }
+                return options.onItem(next);
             }
-            syncWithFirebase(selectedDateStr);
         });
-    });
-
-    document.getElementById('saveDistance').addEventListener('click', () => {
-        const kmVal = document.getElementById('runDistanceInput').value.trim();
-        if(!workoutData[selectedDateStr]) return;
-        
-        const runIdx = workoutData[selectedDateStr].findIndex(e => e.type === "Run");
-        if(runIdx > -1) {
-            workoutData[selectedDateStr][runIdx].km = kmVal;
-            workoutData[selectedDateStr][runIdx].text = `🟡 달리기 (${kmVal}km)`;
-            syncWithFirebase(selectedDateStr);
-            alert(`${kmVal}km 저장 완료!`);
+    }
+    function editFavorite(idx) {
+        const act = listActions('favorites', idx);
+        openItemDialog(idx < 0 ? '자주 쓰는 세트 추가' : '자주 쓰는 세트 수정', buttons.favorites[idx] || {}, {
+            ...act,
+            onItem(item) {
+                if (act.isDuplicate(f => sameItem(f, item))) return '같은 세트가 있어요.';
+                act.store(item);
+            }
+        });
+    }
+    function editRecord(dateStr, idx) {
+        const entry = workoutData[dateStr][idx];
+        const replace = record => saveDay(dateStr, workoutData[dateStr].map((e, i) => i === idx ? record : e), '수정했어요');
+        const onDelete = () => saveDay(dateStr, workoutData[dateStr].filter((_, i) => i !== idx), '삭제했어요');
+        if (entry.type === 'Etc') {
+            openDialog({
+                title: '메모 수정', onDelete,
+                fields: [{ key: 'text', label: '내용', value: entry.text }],
+                onSave({ text }) { if (!text) return '내용을 적어 주세요.'; replace({ type: 'Etc', text }); }
+            });
+            return;
         }
-    });
-
-    document.getElementById('saveEtc').addEventListener('click', () => {
-        const input = document.getElementById('etcInput');
-        const text = input.value.trim();
-        if (!text) return;
-        
-        if (!workoutData[selectedDateStr]) workoutData[selectedDateStr] = [];
-        workoutData[selectedDateStr].push({ type: 'Etc', text: text });
-        
-        input.value = '';
-        syncWithFirebase(selectedDateStr);
-    });
-
-    function removeEntry(index) {
-        workoutData[selectedDateStr].splice(index, 1);
-        syncWithFirebase(selectedDateStr);
+        const item = { ...entry, name: entry.name || '달리기' };
+        openItemDialog('기록 수정', item, { onDelete, onItem: next => { replace(toRecord(next)); } });
     }
 
-    document.getElementById('prevMonth').addEventListener('click', () => { currentDate.setMonth(currentDate.getMonth() - 1); initCalendar(); });
-    document.getElementById('nextMonth').addEventListener('click', () => { currentDate.setMonth(currentDate.getMonth() + 1); initCalendar(); });
+    /* ---------- 통계 ---------- */
+    function renderStats() {
+        const today = new Date(), todayStr = getFormattedDate(today);
+        const monthStart = todayStr.slice(0, 8) + "01";
+        const newYear = `${today.getFullYear()}-01-01`;
+        const yearStart = newYear > FIRST_DAY ? newYear : FIRST_DAY;
+        // 날짜는 글자 그대로('2026-12-16') 비교해 시간대의 영향을 받지 않습니다.
+        const workoutDays = Object.keys(workoutData).filter(d => d <= todayStr && workoutData[d].some(e => e.type !== 'Rest'));
+        const show = (id, start) => {
+            const done = workoutDays.filter(d => d >= start).length;
+            const total = Math.max(1, Math.round((Date.parse(todayStr) - Date.parse(start)) / 86400000) + 1);
+            $(id).textContent = `${(done / total * 100).toFixed(1)}% (${done}/${total}일)`;
+        };
+        show('monthStats', monthStart);
+        show('yearStats', yearStart);
+        const [, m, d] = yearStart.split('-').map(Number);
+        $('yearLabel').textContent = `올해 실천률 (${m}/${d}부터) :`;
+    }
 
-    async function startApp() {
-        // 앱 실행 시 API 키를 한 번만 로드하여 캐싱
+    /* ---------- 내 정보 ---------- */
+    const PROFILE_FIELDS = { height: 'userHeight', weight: 'userWeight', longGoal: 'longGoal', shortGoal: 'shortGoal', memo: 'userMemo' };
+    $('userIconBtn').addEventListener('click', () => $('mypageLayer').classList.toggle('active'));
+    $('mypageCloseBtn').addEventListener('click', () => $('mypageLayer').classList.remove('active'));
+    $('saveMypage').addEventListener('click', async () => {
+        if (!profileReady) { toast("내 정보를 아직 불러오지 못했어요. 새로고침해 주세요."); return; }
+        const data = {};
+        Object.entries(PROFILE_FIELDS).forEach(([key, id]) => { data[key] = $(id).value; });
         try {
-            await fetchAndActivate(remoteConfig);
-            let fetchedKey = getString(remoteConfig, 'GEMINI_API_KEY').trim();
-            geminiApiKey = fetchedKey || ""; // 여기에 직접 "키"를 넣으셔도 무방합니다.
-        } catch(e) { console.error("Config 로드 에러", e); }
+            await setDoc(profileRef, data, { merge: true });
+            $('mypageLayer').classList.remove('active');
+            toast("내 정보를 저장했어요.");
+        } catch (e) { console.error(e); toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요."); }
+    });
 
-        await loadAllDataFromFirebase(); 
-        await loadMypageData();          
-        calculateAchievements();         
-        getAiCoachingAdvice(); 
+    async function loadRecords() {
+        try {
+            const snapshot = await getDocs(collection(db, "workouts"));
+            snapshot.forEach(d => { workoutData[d.id] = d.data().exercises || []; });
+            recordsReady = true;
+            $('loading').style.display = 'none';
+        } catch (error) {
+            console.error("데이터 로드 실패:", error);
+            $('loading').textContent = "데이터 로드 실패 ❌ 새로고침해 주세요.";
+        }
     }
-    
-    startApp();
+    async function loadProfile() {
+        try {
+            const snap = await getDoc(profileRef);
+            const data = snap.exists() ? snap.data() : {};
+            Object.entries(PROFILE_FIELDS).forEach(([key, id]) => { $(id).value = data[key] || ""; });
+            routineText = { A: data.routineA || "", B: data.routineB || "" };
+            if (data.buttons) buttons = { ...buttons, ...data.buttons };
+            profileReady = true;
+        } catch (e) { console.error("프로필 로드 에러:", e); toast("버튼 설정을 불러오지 못했어요. 새로고침해 주세요."); }
+    }
+
+    renderCalendar(); renderRecords(); renderButtons();
+    await Promise.all([loadRecords(), loadProfile()]);
+    renderCalendar(); renderRecords(); renderButtons(); renderStats();
 </script>
 </body>
 </html>
