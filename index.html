@@ -52,7 +52,7 @@
         /* 선택한 날짜의 기록 */
         .record-list { display: flex; flex-direction: column; gap: 6px; }
         .record-empty { text-align: center; font-size: 0.85rem; color: #718096; padding: 8px 0; }
-        .record-row { display: flex; align-items: stretch; background: #f8f9fa; border-radius: 8px; border-left: 5px solid var(--row-color, #718096); overflow: hidden; }
+        .record-row { display: flex; align-items: stretch; background: var(--c-bg, #f8f9fa); border-radius: 8px; border-left: 5px solid var(--row-color, #718096); overflow: hidden; }
         .record-main { flex: 1; min-width: 0; text-align: left; background: none; border: none; padding: 10px; font-size: 0.95rem; color: var(--text-color); overflow-wrap: anywhere; }
         button.record-main { cursor: pointer; }
         .record-main small { display: block; color: #5a6778; font-size: 0.78rem; margin-top: 2px; }
@@ -315,6 +315,16 @@
         return next;
     }
 
+    // 기록의 색: 같은 내용의 자주 쓰는 세트 색 → 운동 버튼 색 → 종류별 기본 색 순서로 찾습니다.
+    // 버튼 색을 바꾸면 지난 기록의 색도 함께 바뀝니다.
+    function recordColorKey(entry) {
+        if (entry.type !== 'Set' && entry.type !== 'Run') return null;
+        const item = { name: entry.name || '달리기', weight: entry.weight, reps: entry.reps, sets: entry.sets, km: entry.km };
+        const fav = buttons.favorites.find(f => f.color && sameItem(f, item));
+        return fav?.color || chipColor('exercises', item.name) || null;
+    }
+    const recordColor = entry => PALETTE[recordColorKey(entry)]?.[3] || colors[entry.type] || colors.Etc;
+
     let currentDate = new Date();
     currentDate.setDate(1); // 31일에 달을 넘길 때 한 달을 건너뛰지 않도록 항상 1일 기준
     let selectedDateStr = getFormattedDate(new Date());
@@ -422,10 +432,10 @@
             if (dateStr === todayStr) dayEl.classList.add('today');
             if (dateStr === selectedDateStr) dayEl.classList.add('selected');
             const dots = el('div', 'dots');
-            // 하루에 여러 개를 기록해도 점은 종류별로 하나씩만
-            new Set((workoutData[dateStr] || []).map(e => e.type)).forEach(type => {
+            // 하루에 여러 개를 기록해도 점은 색별로 하나씩만
+            new Set((workoutData[dateStr] || []).map(recordColor)).forEach(color => {
                 const dot = el('span', 'dot');
-                dot.style.backgroundColor = colors[type] || colors.Etc;
+                dot.style.backgroundColor = color;
                 dots.appendChild(dot);
             });
             dayEl.appendChild(dots);
@@ -448,7 +458,8 @@
 
         entries.forEach((entry, idx) => {
             const row = el('div', 'record-row');
-            row.style.setProperty('--row-color', colors[entry.type] || colors.Etc);
+            row.style.setProperty('--row-color', recordColor(entry));
+            paint(row, recordColorKey(entry));
             const editable = ['Set', 'Run', 'Etc'].includes(entry.type);
             const main = el(editable ? 'button' : 'div', 'record-main', entry.type === 'Set' ? entry.name : entry.text);
             const sub = entry.type === 'Set' ? detailText(entry) : routineText[entry.type];
@@ -487,6 +498,7 @@
         addFav.addEventListener('click', () => editFavorite(-1));
         grid.appendChild(addFav);
 
+        renderCalendar(); renderRecords();
         const pickers = $('pickers');
         pickers.innerHTML = '';
         addPicker('exercises', '운동', buttons.exercises.map(e => e.name), 'name');
