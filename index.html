@@ -56,6 +56,9 @@
         .record-main { flex: 1; min-width: 0; text-align: left; background: none; border: none; padding: 10px; font-size: 0.95rem; color: var(--text-color); overflow-wrap: anywhere; }
         button.record-main { cursor: pointer; }
         .record-main small { display: block; color: #5a6778; font-size: 0.78rem; margin-top: 2px; }
+        .set-step { display: flex; align-items: center; gap: 4px; }
+        .step-btn { width: 38px; height: 38px; border-radius: 8px; border: 1.5px solid var(--c-line, #cbd5e0); background: #fff; font-size: 1.15rem; font-weight: bold; color: #2d3748; cursor: pointer; }
+        .step-btn:disabled { opacity: 0.35; cursor: default; }
         .record-del { background: none; border: none; width: 44px; min-height: 42px; font-size: 1rem; color: #718096; cursor: pointer; }
 
         /* 버튼 영역 */
@@ -365,6 +368,27 @@
         return record;
     }
 
+    /* ---------- 세트 합치기 ---------- */
+    // 세트를 적지 않은 기록은 1세트로 봅니다. '3세트'처럼 숫자가 아니면 합치지 않습니다.
+    function setCount(e) {
+        if (e.type !== 'Set') return null;
+        if (!e.sets) return 1;
+        const m = /^(\d+)\s*세트$/.exec(e.sets.trim());
+        return m ? Number(m[1]) : null;
+    }
+    const sameExercise = (a, b) => a.name === b.name && (a.weight || '') === (b.weight || '') && (a.reps || '') === (b.reps || '');
+    const withSets = (e, n) => toRecord({ name: e.name, weight: e.weight, reps: e.reps, sets: (n > 1 || e.sets) ? `${n}세트` : undefined });
+    // 운동·무게·횟수가 같은 기록은 세트 수를 더해 하나로 합칩니다.
+    function mergeEntries(entries) {
+        const out = [];
+        entries.forEach(e => {
+            const n = setCount(e);
+            const i = n === null ? -1 : out.findIndex(o => setCount(o) !== null && sameExercise(o, e));
+            if (i < 0) out.push(e); else out[i] = withSets(out[i], setCount(out[i]) + n);
+        });
+        return out;
+    }
+
     /* ---------- 알림 ---------- */
     let toastTimer = null;
     function toast(message, undo) {
@@ -379,10 +403,11 @@
     /* ---------- 저장 ---------- */
     async function saveDay(dateStr, entries, message, canUndo = true) {
         if (!recordsReady) { toast("기록을 아직 불러오지 못했어요. 새로고침해 주세요."); return; }
+        entries = mergeEntries(entries);
         const before = workoutData[dateStr] || [];
         if (entries.length) workoutData[dateStr] = entries; else delete workoutData[dateStr];
         renderKeepingPosition();
-        toast(message, canUndo ? () => saveDay(dateStr, before, "되돌렸어요", false) : null);
+        if (message) toast(message, canUndo ? () => saveDay(dateStr, before, "되돌렸어요", false) : null);
         try {
             const ref = doc(db, "workouts", dateStr);
             if (entries.length) await setDoc(ref, { exercises: entries });
@@ -399,7 +424,9 @@
     function addRecord(record) {
         // 운동을 기록하면 그날의 '휴식' 표시는 빠집니다.
         const entries = (workoutData[selectedDateStr] || []).filter(e => record.type === "Etc" || e.type !== "Rest");
-        saveDay(selectedDateStr, [...entries, record], `${record.text} 기록했어요`);
+        const next = mergeEntries([...entries, record]);
+        const merged = next.length === entries.length && next.find(e => setCount(e) !== null && sameExercise(e, record));
+        saveDay(selectedDateStr, next, merged ? `${merged.name} ${setCount(merged)}세트로 합쳤어요` : `${record.text} 기록했어요`);
     }
     async function saveButtons(next) {
         if (!profileReady) { toast("버튼 설정을 아직 불러오지 못했어요. 새로고침해 주세요."); return false; }
@@ -454,6 +481,8 @@
         const list = $('recordList');
         list.innerHTML = '';
         const entries = workoutData[selectedDateStr] || [];
+        // 예전에 따로 남긴 같은 기록이 있으면 조용히 합쳐서 저장합니다.
+        if (recordsReady && mergeEntries(entries).length !== entries.length) { saveDay(selectedDateStr, entries, null); return; }
         if (!entries.length) list.appendChild(el('div', 'record-empty', '아직 기록이 없어요. 아래 버튼을 눌러 기록하세요.'));
 
         entries.forEach((entry, idx) => {
@@ -468,7 +497,21 @@
             const del = el('button', 'record-del', '✕');
             del.setAttribute('aria-label', `${entry.text} 삭제`);
             del.addEventListener('click', () => saveDay(selectedDateStr, entries.filter((_, i) => i !== idx), '삭제했어요'));
-            row.append(main, del);
+            row.appendChild(main);
+            const n = setCount(entry);
+            if (n !== null) {
+                const step = el('div', 'set-step');
+                [[-1, '−', '줄이기'], [1, '+', '늘리기']].forEach(([d, sign, word]) => {
+                    const b = el('button', 'step-btn', sign);
+                    b.setAttribute('aria-label', `${entry.name} 세트 ${word}`);
+                    b.disabled = n + d < 1;
+                    b.addEventListener('click', () => saveDay(selectedDateStr,
+                        entries.map((e, i) => i === idx ? withSets(e, n + d) : e), `${entry.name} ${n + d}세트`));
+                    step.appendChild(b);
+                });
+                row.appendChild(step);
+            }
+            row.appendChild(del);
             list.appendChild(row);
         });
     }
